@@ -2,6 +2,21 @@ name: Build A57 Kernel (4.9 + OC)
 
 on:
   workflow_dispatch:
+    inputs:
+      oc_level:
+        description: '超频档位（排错时先选 none 验证能否开机）'
+        required: false
+        default: 'full'
+        type: choice
+        options:
+          - full
+          - gpu_only
+          - none
+      flash_zip:
+        description: '是否生成 AnyKernel3 刷机包'
+        required: false
+        default: true
+        type: boolean
   push:
     branches: [ sukisu-susfs-bpf ]
     paths:
@@ -30,7 +45,33 @@ jobs:
       - name: 检出源码
         uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          fetch-depth: 50
+
+      - name: 按档位调整频率
+        run: |
+          set -e
+          LEVEL="${{ inputs.oc_level || 'full' }}"
+          echo "超频档位: ${LEVEL}"
+          case "$LEVEL" in
+            none)
+              # 完全回退 CPU + GPU 到原厂频率
+              git checkout 510e4269c^ -- arch/arm64/boot/dts/qcom/msm8937.dtsi arch/arm64/boot/dts/qcom/msm8937-gpu.dtsi
+              echo "已回退到原厂频率"
+              ;;
+            gpu_only)
+              # 只回退 CPU，保留 GPU 小超
+              git checkout 510e4269c^ -- arch/arm64/boot/dts/qcom/msm8937.dtsi
+              echo "已回退 CPU，保留 GPU 超频"
+              ;;
+            full)
+              echo "使用完整超频（CPU+GPU）"
+              ;;
+            *)
+              echo "未知档位 ${LEVEL}，按 full 处理"
+              ;;
+          esac
+          grep -A 8 'qcom,cpufreq-table-0 =' arch/arm64/boot/dts/qcom/msm8937.dtsi | tail -4
+          grep -m1 'qcom,gpu-freq' arch/arm64/boot/dts/qcom/msm8937-gpu.dtsi
 
       - name: 安装依赖
         run: |
@@ -79,26 +120,17 @@ jobs:
           cp -v out/arch/arm64/boot/Image.gz-dtb AnyKernel3/Image.gz-dtb
           rm -f AnyKernel3/boot.img AnyKernel3/*.zip
 
-          # 生成适配 A57 的 anykernel.sh，关掉严格设备检查避免误判
-          cat > AnyKernel3/anykernel.sh <<'AK3EOF'
-          kernel.string=MSM8940 A57 OC Kernel
-          do.devicecheck=0
-          do.modules=0
-          do.cleanup=1
-          do.cleanuponabort=0
-          device.name1=a57
-          device.name2=A57
-          device.name3=msm8940
-          supported.versions=
-          supported.patchlevels=
-          block=/dev/block/bootdevice/by-name/boot;
-          is_slot_device=0;
-          ramdisk_compression=auto;
-
-          . tools/ak3-core.sh
-          dump_boot
-          write_boot
-          AK3EOF
+          # 基于原版 anykernel.sh 只改必要字段，保留 boot_attributes 等所有函数
+          sed -i \
+            -e 's|^kernel.string=.*|kernel.string=MSM8940 A57 OC Kernel|' \
+            -e 's|^do.devicecheck=.*|do.devicecheck=0|' \
+            -e 's|^device.name1=.*|device.name1=a57|' \
+            -e 's|^device.name2=.*|device.name2=A57|' \
+            -e 's|^device.name3=.*|device.name3=16061|' \
+            -e 's|^device.name4=.*|device.name4=msm8940|' \
+            -e 's|^device.name5=.*|device.name5=MSM8940|' \
+            AnyKernel3/anykernel.sh
+          grep -E 'kernel.string|devicecheck|device.name|NO_MAGISK|boot_attributes' AnyKernel3/anykernel.sh
 
           cd AnyKernel3
           ZIP_NAME="A57-OC-$(date +%Y%m%d).zip"
