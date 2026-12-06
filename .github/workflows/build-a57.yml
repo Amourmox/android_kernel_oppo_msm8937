@@ -1,0 +1,115 @@
+name: Build A57 Kernel (4.9 + OC)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ sukisu-susfs-bpf ]
+    paths:
+      - 'arch/arm64/**'
+      - 'drivers/**'
+      - 'Makefile'
+      - '.github/workflows/build-a57.yml'
+
+permissions:
+  contents: read
+
+env:
+  CLANG_URL: https://github.com/ZyCromerZ/Clang/releases/download/13.0.1-20230207-release/Clang-13.0.1-20230207.tar.gz
+  DEFCONFIG: lineageos_A57_defconfig
+  DEVICE_NAMES: 'a57|A57|16012|16015|msm8940'
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: 交换空间
+        uses: pierotofy/set-swap-space@master
+        with:
+          swap-size-gb: 10
+
+      - name: 检出源码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: 安装依赖
+        run: |
+          set -e
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential bc bison flex libssl-dev libncurses-dev \
+            libelf-dev cpio lz4 lzop zstd zip unzip \
+            device-tree-compiler python3 wget \
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi
+
+      - name: 下载 Clang 13 工具链
+        run: |
+          set -e
+          wget -q --show-progress "${CLANG_URL}" -O clang.tar.gz
+          mkdir -p "$GITHUB_WORKSPACE/toolchain"
+          tar xzf clang.tar.gz -C "$GITHUB_WORKSPACE/toolchain"
+          "$GITHUB_WORKSPACE/toolchain/bin/clang" --version | head -n 1
+
+      - name: 编译内核
+        run: |
+          set -e
+          export PATH="$GITHUB_WORKSPACE/toolchain/bin:$PATH"
+          export KBUILD_BUILD_USER=builder
+          export KBUILD_BUILD_HOST=github-actions
+          export KBUILD_BUILD_TIMESTAMP="$(date -u +'%a %d %b %Y %H:%M:%S UTC')"
+          MAKEFLAGS=(
+            O=out
+            ARCH=arm64
+            LOCALVERSION=
+            CC="clang"
+            CLANG_TRIPLE=aarch64-linux-gnu-
+            CROSS_COMPILE=aarch64-linux-gnu-
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          )
+          make "${MAKEFLAGS[@]}" "$DEFCONFIG"
+          make "${MAKEFLAGS[@]}" -j"$(nproc --all)" Image.gz-dtb
+          test -f out/arch/arm64/boot/Image.gz-dtb || {
+            echo "编译失败：找不到 Image.gz-dtb"; exit 1;
+          }
+          ls -lh out/arch/arm64/boot/Image.gz-dtb
+
+      - name: AnyKernel3 打包
+        run: |
+          set -e
+          cp -v out/arch/arm64/boot/Image.gz-dtb AnyKernel3/Image.gz-dtb
+          rm -f AnyKernel3/boot.img AnyKernel3/*.zip
+
+          # 生成适配 A57 的 anykernel.sh，关掉严格设备检查避免误判
+          cat > AnyKernel3/anykernel.sh <<'AK3EOF'
+          kernel.string=MSM8940 A57 OC Kernel
+          do.devicecheck=0
+          do.modules=0
+          do.cleanup=1
+          do.cleanuponabort=0
+          device.name1=a57
+          device.name2=A57
+          device.name3=msm8940
+          supported.versions=
+          supported.patchlevels=
+          block=/dev/block/bootdevice/by-name/boot;
+          is_slot_device=0;
+          ramdisk_compression=auto;
+
+          . tools/ak3-core.sh
+          dump_boot
+          write_boot
+          AK3EOF
+
+          cd AnyKernel3
+          ZIP_NAME="A57-OC-$(date +%Y%m%d).zip"
+          zip -r9 "../${ZIP_NAME}" . -x .git\*
+          cd ..
+          echo "ZIP_NAME=${ZIP_NAME}" >> "$GITHUB_ENV"
+          ls -lh "$ZIP_NAME"
+
+      - name: 上传刷机包
+        uses: actions/upload-artifact@v4
+        with:
+          name: A57-OC-Kernel
+          path: A57-OC-*.zip
+          if-no-files-found: error
