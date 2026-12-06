@@ -129,19 +129,19 @@ jobs:
             -e 's|^device.name3=.*|device.name3=16061|' \
             -e 's|^device.name4=.*|device.name4=msm8940|' \
             -e 's|^device.name5=.*|device.name5=MSM8940|' \
+            -e 's|^BLOCK=auto;|BLOCK=/dev/block/bootdevice/by-name/boot;|' \
             AnyKernel3/anykernel.sh
-          grep -E 'kernel.string|devicecheck|device.name|NO_MAGISK|boot_attributes' AnyKernel3/anykernel.sh
-
-          cd AnyKernel3
-          ZIP_NAME="A57-OC-$(date +%Y%m%d).zip"
-          zip -r9 "../${ZIP_NAME}" . -x .git\*
-          cd ..
-          echo "ZIP_NAME=${ZIP_NAME}" >> "$GITHUB_ENV"
-          ls -lh "$ZIP_NAME"
+          echo "===== anykernel 关键字段（确认 BLOCK 已写死）====="
+          grep -E 'kernel.string|devicecheck|device.name2|^BLOCK=|NO_MAGISK' AnyKernel3/anykernel.sh
 
       - name: 上传刷机包
         uses: actions/upload-artifact@v4
         with:
           name: A57-OC-Kernel
-          path: A57-OC-*.zip
+          path: |
+            AnyKernel3/anykernel.sh
+            AnyKernel3/Image.gz-dtb
+            AnyKernel3/tools/
+            AnyKernel3/patch/
+            AnyKernel3/ramdisk/
           if-no-files-found: error
