@@ -4558,17 +4558,14 @@ static int msm_gcc_probe(struct platform_device *pdev)
 		}
 
 		if (compat_bin3) {
-			if (speed_bin) {
-				gfx3d_clk_src.freq_tbl =
-					ftbl_gcc_oxili_gfx3d_clk_8940_500MHz;
-				gfx3d_clk_src.c.fmax[VDD_DIG_SUPER_TUR] =
+			/* A57 OC: use validated 8940 500MHz GPU table for both
+			 * speed bins. Stock routes speed_bin=0 to the 475MHz
+			 * table, which rounded dts 510MHz down to 475MHz.
+			 */
+			gfx3d_clk_src.freq_tbl =
+				ftbl_gcc_oxili_gfx3d_clk_8940_500MHz;
+			gfx3d_clk_src.c.fmax[VDD_DIG_SUPER_TUR] =
 								500000000;
-			} else {
-				gfx3d_clk_src.freq_tbl =
-					ftbl_gcc_oxili_gfx3d_clk_8937_475MHz;
-				gfx3d_clk_src.c.fmax[VDD_DIG_SUPER_TUR] =
-								475000000;
-			}
 		}
 	} else if (compat_bin2 || compat_bin4 || compat_bin7) {
 		gpll0_clk_src.c.parent = &gpll0_clk_src_8937.c;
