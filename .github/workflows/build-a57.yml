@@ -134,14 +134,24 @@ jobs:
           echo "===== anykernel 关键字段（确认 BLOCK 已写死）====="
           grep -E 'kernel.string|devicecheck|device.name2|^BLOCK=|NO_MAGISK' AnyKernel3/anykernel.sh
 
+          # 恢复 zip 必须包含 META-INF，否则 Recovery 会当作未签名/不可刷 zip
+          echo "===== 校验刷机包结构（META-INF 必须存在）====="
+          test -f AnyKernel3/META-INF/com/google/android/update-binary || {
+            echo "缺少 META-INF/com/google/android/update-binary"; exit 1;
+          }
+          test -x AnyKernel3/META-INF/com/google/android/update-binary || {
+            echo "update-binary 缺少可执行权限"; exit 1;
+          }
+          test -f AnyKernel3/META-INF/com/google/android/updater-script || {
+            echo "缺少 META-INF/com/google/android/updater-script"; exit 1;
+          }
+          find AnyKernel3 -maxdepth 3 -type f | sort
+
       - name: 上传刷机包
         uses: actions/upload-artifact@v4
         with:
           name: A57-OC-Kernel
-          path: |
-            AnyKernel3/anykernel.sh
-            AnyKernel3/Image.gz-dtb
-            AnyKernel3/tools/
-            AnyKernel3/patch/
-            AnyKernel3/ramdisk/
+          # 上传整个 AnyKernel3 目录内容，artifact 根目录即刷机包根目录
+          # 必须带上 META-INF/，否则 zip 里没有 update-binary，Recovery 会报签名/不可刷
+          path: 'AnyKernel3/*'
           if-no-files-found: error
