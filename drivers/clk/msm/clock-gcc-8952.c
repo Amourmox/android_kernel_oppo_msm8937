@@ -4332,19 +4332,16 @@ static void override_for_8937(int speed_bin)
 		NOM_PLUS, 432000000);
 	OVERRIDE_FTABLE(vfe1, ftbl_gcc_camss_vfe0_1_clk, 8937);
 
-	if (speed_bin) {
-		OVERRIDE_FMAX6(gfx3d,
-			LOWER, 216000000, LOW, 300000000,
-			NOMINAL, 375000000, NOM_PLUS, 400000000,
-			HIGH, 450000000, SUPER_TUR, 475000000);
-		OVERRIDE_FTABLE(gfx3d, ftbl_gcc_oxili_gfx3d_clk, 8937_475MHz);
-	} else {
-		OVERRIDE_FMAX5(gfx3d,
-			LOWER, 216000000, LOW, 300000000,
-			NOMINAL, 375000000, NOM_PLUS, 400000000,
-			HIGH, 450000000);
-		OVERRIDE_FTABLE(gfx3d, ftbl_gcc_oxili_gfx3d_clk, 8937);
-	}
+	/* A57 OC: force 500MHz GPU table on both speed bins.
+	 * Real device is qcom,gcc-8937 (compat_bin), so the GPU table
+	 * is selected HERE in override_for_8937(), NOT in the compat_bin3
+	 * block. Stock capped speed_bin=1 at 475MHz / speed_bin=0 at 450MHz.
+	 */
+	OVERRIDE_FMAX6(gfx3d,
+		LOWER, 216000000, LOW, 300000000,
+		NOMINAL, 375000000, NOM_PLUS, 400000000,
+		HIGH, 450000000, SUPER_TUR, 500000000);
+	OVERRIDE_FTABLE(gfx3d, ftbl_gcc_oxili_gfx3d_clk, 8940_500MHz);
 
 	OVERRIDE_FMAX5(cpp,
 		LOWER, 160000000, LOW, 266670000, NOMINAL, 320000000,
@@ -4558,14 +4555,17 @@ static int msm_gcc_probe(struct platform_device *pdev)
 		}
 
 		if (compat_bin3) {
-			/* A57 OC: use validated 8940 500MHz GPU table for both
-			 * speed bins. Stock routes speed_bin=0 to the 475MHz
-			 * table, which rounded dts 510MHz down to 475MHz.
-			 */
-			gfx3d_clk_src.freq_tbl =
-				ftbl_gcc_oxili_gfx3d_clk_8940_500MHz;
-			gfx3d_clk_src.c.fmax[VDD_DIG_SUPER_TUR] =
+			if (speed_bin) {
+				gfx3d_clk_src.freq_tbl =
+					ftbl_gcc_oxili_gfx3d_clk_8940_500MHz;
+				gfx3d_clk_src.c.fmax[VDD_DIG_SUPER_TUR] =
 								500000000;
+			} else {
+				gfx3d_clk_src.freq_tbl =
+					ftbl_gcc_oxili_gfx3d_clk_8937_475MHz;
+				gfx3d_clk_src.c.fmax[VDD_DIG_SUPER_TUR] =
+								475000000;
+			}
 		}
 	} else if (compat_bin2 || compat_bin4 || compat_bin7) {
 		gpll0_clk_src.c.parent = &gpll0_clk_src_8937.c;
