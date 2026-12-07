@@ -238,7 +238,7 @@
 		wake-capable-sensor;
 		trips {
 			cpu_trip:cpu-trip {
-				temperature = <85000>;
+				temperature = <95000>;
 				hysteresis = <0>;
 				type = "passive";
 			};
