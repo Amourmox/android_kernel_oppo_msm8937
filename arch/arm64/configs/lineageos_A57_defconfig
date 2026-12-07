@@ -699,19 +699,28 @@ CONFIG_OPPO_DEVICE_INFO=y
 CONFIG_KTD2026_SLED=y
 CONFIG_INPUT_FPC1020=y
 
-# ---- KernelSU / SUSFS（SukiSU-Nova builtin + SUSFS v2.4.0）------------------
-# 本文件原先没有任何 KSU 配置，全靠 Kconfig 默认值，而 Nova 的
-# KSU_SUSFS_ENABLE_LOG 默认是 y —— 会往 dmesg 写 "susfs:" 标记（CI 隐藏性
-# 校验直接拦截）。这里显式补齐，与 lineageos_R9s_defconfig 保持一致。
+# ---- BakaSU v4.2.0-rc3 (manual hook, no SUSFS) --------------------------
+# 4.9 non-GKI: Kbuild rejects the tracepoint hook, and SUSFS has been removed,
+# so the driver must use the explicit manual hook path.
 CONFIG_KSU=y
 # CONFIG_KSU_DEBUG is not set
-# CONFIG_KSU_SUSFS_ENABLE_LOG is not set
+# CONFIG_KSU_TOOLKIT_SUPPORT is not set
+# CONFIG_KSU_DISABLE_MANAGER is not set
+# CONFIG_KSU_DISABLE_POLICY is not set
+CONFIG_KSU_MULTI_MANAGER_SUPPORT=y
+# CONFIG_KSU_TRACEPOINT_HOOK is not set
+CONFIG_KSU_MANUAL_HOOK=y
+CONFIG_KSU_MANUAL_HOOK_AUTO_SETUID_HOOK=y
+CONFIG_KSU_MANUAL_HOOK_AUTO_INITRC_HOOK=y
+CONFIG_KSU_MANUAL_HOOK_AUTO_INPUT_HOOK=y
 # CONFIG_KSU_SUSFS is not set
 # CONFIG_KSU_SUSFS_SUS_PATH is not set
 # CONFIG_KSU_SUSFS_SUS_MOUNT is not set
 # CONFIG_KSU_SUSFS_SUS_KSTAT is not set
 # CONFIG_KSU_SUSFS_SPOOF_UNAME is not set
+# CONFIG_KSU_SUSFS_ENABLE_LOG is not set
 # CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS is not set
 # CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG is not set
 # CONFIG_KSU_SUSFS_OPEN_REDIRECT is not set
 # CONFIG_KSU_SUSFS_SUS_MAP is not set
+# CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER is not set
